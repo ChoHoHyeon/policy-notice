@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>행정안전부 정책 공지 검색 도구</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background: #f4f6f9; color: #222; line-height: 1.6;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 60px; }
+  header {
+    background: #103c78; color: #fff; border-radius: 12px;
+    padding: 28px 32px; margin-bottom: 24px;
+  }
+  header h1 { font-size: 24px; }
+  header p { margin-top: 6px; font-size: 14px; opacity: .85; }
+  .controls {
+    background: #fff; border-radius: 12px; padding: 20px 24px;
+    margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .search-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  #searchInput {
+    flex: 1; min-width: 220px; padding: 10px 14px; font-size: 15px;
+    border: 2px solid #c9d3e0; border-radius: 8px; outline: none;
+  }
+  #searchInput:focus { border-color: #103c78; }
+  #categorySelect {
+    padding: 10px 12px; font-size: 15px; border: 2px solid #c9d3e0;
+    border-radius: 8px; background: #fff; cursor: pointer;
+  }
+  .cat-buttons { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .cat-buttons button {
+    padding: 7px 14px; font-size: 14px; border: 1px solid #c9d3e0;
+    border-radius: 20px; background: #fff; cursor: pointer;
+  }
+  .cat-buttons button.active { background: #103c78; color: #fff; border-color: #103c78; }
+  #resultCount {
+    margin-top: 14px; font-size: 15px; font-weight: bold; color: #103c78;
+  }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .card {
+    background: #fff; border-radius: 12px; padding: 20px 22px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06); border-top: 4px solid #103c78;
+  }
+  .card .field { display: inline-block; background: #eef3fb; color: #2b5cad;
+    font-size: 12px; padding: 3px 10px; border-radius: 12px; margin-bottom: 10px; }
+  .card h2 { font-size: 17px; margin-bottom: 10px; color: #1a2b45; }
+  .card p { font-size: 14px; color: #555; }
+  .card p b { color: #333; }
+  .empty { text-align: center; color: #888; padding: 40px 0; font-size: 15px; display: none; }
+  footer { text-align: center; font-size: 12px; color: #999; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>행정안전부 정책 공지 검색 도구</h1>
+    <p>정책 공지사항을 제목·분야 키워드 검색과 분야별 필터로 빠르게 찾아보세요.</p>
+  </header>
+
+  <div class="controls">
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="제목 또는 분야 키워드 검색" />
+      <select id="categorySelect">
+        <option value="전체">전체 분야</option>
+      </select>
+    </div>
+    <div class="cat-buttons" id="catButtons"></div>
+    <div id="resultCount"></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+  <div class="empty" id="empty">조건에 맞는 공지가 없습니다.</div>
+
+  <footer>행정안전부 대변인실 | 정책 공지 검색 도구</footer>
+</div>
+
+<script>
+// 첨부 JSON 데이터 (정책공지.json)
+var notices = [
+  { "id": 1, "분야": "행정혁신", "제목": "디지털혁신 우수사례 공모", "담당과": "디지털혁신과", "연락처": "044-205-1234" },
+  { "id": 2, "분야": "안전관리", "제목": "여름철 폭우 대비 안전점검", "담당과": "재난관리정책과", "연락처": "044-205-2345" },
+  { "id": 3, "분야": "민원서비스", "제목": "통합민원포털 개편 안내", "담당과": "민원혁신과", "연락처": "044-205-3456" },
+  { "id": 4, "분야": "청렴윤리", "제목": "공직자 청렴교육 정례화", "담당과": "감사담당관실", "연락처": "044-205-4567" },
+  { "id": 5, "분야": "행정혁신", "제목": "공공서비스 사용자 만족도 조사", "담당과": "정책기획관실", "연락처": "044-205-5678" },
+  { "id": 6, "분야": "교육훈련", "제목": "하반기 신규 공무원 합동연수", "담당과": "인재개발과", "연락처": "044-205-6789" },
+  { "id": 7, "분야": "국제협력", "제목": "OECD 디지털정부 워크숍", "담당과": "국제협력담당관실", "연락처": "044-205-7890" },
+  { "id": 8, "분야": "민원서비스", "제목": "모바일 신분증 발급 확대", "담당과": "디지털혁신과", "연락처": "044-205-8901" },
+  { "id": 9, "분야": "안전관리", "제목": "학교 안전점검 결과 발표", "담당과": "안전관리과", "연락처": "044-205-9012" },
+  { "id": 10, "분야": "행정혁신", "제목": "공공데이터 개방 우수기관 시상", "담당과": "데이터정책과", "연락처": "044-205-0123" }
+];
+
+var currentCategory = "전체";
+
+var searchInput = document.getElementById("searchInput");
+var categorySelect = document.getElementById("categorySelect");
+var catButtons = document.getElementById("catButtons");
+var cardsEl = document.getElementById("cards");
+var emptyEl = document.getElementById("empty");
+var resultCount = document.getElementById("resultCount");
+
+// 분야 목록 (데이터 순서 기준 중복 제거)
+var categories = [];
+notices.forEach(function (n) {
+  if (categories.indexOf(n["분야"]) === -1) categories.push(n["분야"]);
+});
+
+// select 옵션 채우기
+categories.forEach(function (c) {
+  var opt = document.createElement("option");
+  opt.value = c; opt.textContent = c;
+  categorySelect.appendChild(opt);
+});
+
+// 분야 버튼 만들기
+["전체"].concat(categories).forEach(function (c) {
+  var btn = document.createElement("button");
+  btn.textContent = c;
+  btn.dataset.cat = c;
+  if (c === "전체") btn.classList.add("active");
+  btn.addEventListener("click", function () {
+    currentCategory = c;
+    categorySelect.value = c === "전체" ? "전체" : c;
+    updateActiveButton();
+    render();
+  });
+  catButtons.appendChild(btn);
+});
+
+function updateActiveButton() {
+  var btns = catButtons.querySelectorAll("button");
+  btns.forEach(function (b) {
+    b.classList.toggle("active", b.dataset.cat === currentCategory);
+  });
+}
+
+categorySelect.addEventListener("change", function () {
+  currentCategory = this.value;
+  updateActiveButton();
+  render();
+});
+
+searchInput.addEventListener("input", render);
+
+function render() {
+  var keyword = searchInput.value.trim().toLowerCase();
+  var filtered = notices.filter(function (n) {
+    var matchCat = currentCategory === "전체" || n["분야"] === currentCategory;
+    var matchKw = keyword === "" ||
+      n["제목"].toLowerCase().indexOf(keyword) !== -1 ||
+      n["분야"].toLowerCase().indexOf(keyword) !== -1;
+    return matchCat && matchKw;
+  });
+
+  resultCount.textContent = "결과 " + filtered.length + "건";
+  cardsEl.innerHTML = "";
+  emptyEl.style.display = filtered.length === 0 ? "block" : "none";
+
+  filtered.forEach(function (n) {
+    var card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML =
+      '<span class="field">' + n["분야"] + "</span>" +
+      "<h2>" + n["제목"] + "</h2>" +
+      "<p><b>담당과</b> : " + n["담당과"] + "</p>" +
+      "<p><b>연락처</b> : " + n["연락처"] + "</p>";
+    cardsEl.appendChild(card);
+  });
+}
+
+render();
+</script>
+</body>
+</html>
